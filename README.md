@@ -32,6 +32,8 @@ npm test
 5. Copy `.env.example` to `.env`, set `DATA_MODE=supabase`, and fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Documentation
+- [Go-Live Checklist](docs/GO_LIVE_CHECKLIST.md)
+- [First Administrator Setup](database/setup/first_admin.sql)
 - [Project Architecture](docs/PROJECT_ARCHITECTURE.md)
 - [Database Schema & RLS](docs/DATABASE_SCHEMA.md)
 - [API Documentation](docs/API_DOCUMENTATION.md)
