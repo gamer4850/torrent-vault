@@ -1,0 +1,25 @@
+{
+  "name": "torrent-vault-backend",
+  "version": "1.0.0",
+  "description": "TORRENT VAULT REST API backend for PC game discovery and manually managed authorized listings.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/api.test.js",
+    "reset-local-db": "node -e \"import('node:fs').then(fs => { try { fs.unlinkSync('data/local-db.json'); console.log('Local DB reset.'); } catch { console.log('No local DB file to remove.'); } })\""
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "zod": "^3.24.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

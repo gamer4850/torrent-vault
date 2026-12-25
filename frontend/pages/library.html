@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Library — TORRENT VAULT</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css" />
+  <link rel="stylesheet" href="/assets/css/base.css" />
+  <link rel="stylesheet" href="/assets/css/layout.css" />
+  <link rel="stylesheet" href="/assets/css/components.css" />
+  <link rel="stylesheet" href="/assets/css/pages.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main-content" class="container section">
+    <div class="section-header">
+      <div>
+        <h1 class="mb-0">Game Library</h1>
+        <p class="section-header__subtitle">Search by title and filter by genre, developer, publisher, platform, or release year.</p>
+      </div>
+    </div>
+
+    <div class="panel mb-6" role="search" aria-label="Library filters">
+      <div class="grid-4" style="gap:12px;">
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-search">Search Title</label>
+          <input id="filter-search" class="input" type="search" placeholder="Search games or tags..." />
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-genre">Genre</label>
+          <select id="filter-genre" class="select"><option value="">All Genres</option></select>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-developer">Developer</label>
+          <select id="filter-developer" class="select"><option value="">All Developers</option></select>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-publisher">Publisher</label>
+          <select id="filter-publisher" class="select"><option value="">All Publishers</option></select>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-platform">Platform</label>
+          <select id="filter-platform" class="select">
+            <option value="">All Platforms</option>
+            <option value="Windows">Windows</option>
+            <option value="Linux">Linux</option>
+            <option value="macOS">macOS</option>
+          </select>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-year">Release Year</label>
+          <select id="filter-year" class="select"><option value="">All Years</option></select>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="filter-sort">Sort By</label>
+          <select id="filter-sort" class="select">
+            <option value="recent">Newest Added</option>
+            <option value="release_date">Release Date (Newest)</option>
+            <option value="oldest">Release Date (Oldest)</option>
+            <option value="title">Alphabetical (A–Z)</option>
+            <option value="title_desc">Alphabetical (Z–A)</option>
+            <option value="popular">Popularity (Most Reviewed)</option>
+            <option value="rating">Highest Rated</option>
+          </select>
+        </div>
+        <div class="form-group mb-0" style="justify-content:flex-end;">
+          <button type="button" id="filter-clear" class="btn btn--secondary btn--block">Clear All Filters</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span id="result-count" class="text-sm text-muted">Loading...</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="view-grid" class="btn btn--primary btn--sm">Grid</button>
+        <button type="button" id="view-list" class="btn btn--secondary btn--sm">List</button>
+      </div>
+    </div>
+
+    <div id="library-results" class="grid-games"></div>
+    <nav id="pagination" class="pagination" aria-label="Pagination"></nav>
+  </main>
+  <div id="site-footer"></div>
+  <script type="module" src="/assets/js/library.js"></script>
+</body>
+</html>

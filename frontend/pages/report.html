@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Content — TORRENT VAULT</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css" /><link rel="stylesheet" href="/assets/css/base.css" />
+  <link rel="stylesheet" href="/assets/css/layout.css" /><link rel="stylesheet" href="/assets/css/components.css" /><link rel="stylesheet" href="/assets/css/pages.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main-content" class="container container--narrow section">
+    <h1>Report Content</h1>
+    <p>Flag broken magnet links, suspected unauthorized distributions, incorrect attribution, or abusive reviews for administrator moderation.</p>
+    <form id="report-form" class="panel">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="r-type">Item Type</label>
+          <select id="r-type" class="select">
+            <option value="release">Release Listing</option>
+            <option value="game">Game Entry</option>
+            <option value="review">Community Review</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="r-reason">Reason</label>
+          <select id="r-reason" class="select">
+            <option value="broken_link">Broken or Dead Link</option>
+            <option value="copyright_rights">Copyright / Rights Concern</option>
+            <option value="unsafe_suspicious">Unsafe or Suspicious File</option>
+            <option value="incorrect_attribution">Incorrect Attribution</option>
+            <option value="harassment_spam">Harassment / Spam</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label" for="r-id">Item ID or Reference</label><input id="r-id" class="input" required placeholder="ID from game or release page" /></div>
+      <div class="form-group"><label class="form-label" for="r-email">Your Email (optional)</label><input id="r-email" type="email" class="input" placeholder="For follow-up if needed" /></div>
+      <div class="form-group"><label class="form-label" for="r-details">Details</label><textarea id="r-details" class="textarea" required minlength="10" placeholder="Describe the issue clearly..."></textarea></div>
+      <button type="submit" class="btn btn--primary">Submit Report</button>
+      <div id="report-status" class="mt-4"></div>
+    </form>
+  </main>
+  <div id="site-footer"></div>
+  <script type="module">
+    import { mountLayout } from "/assets/js/components.js";
+    import { api } from "/assets/js/api.js";
+    import { escapeHtml, getQueryParam } from "/assets/js/utils.js";
+    mountLayout({ activeNav: "report" });
+    if (getQueryParam("entity_type")) document.getElementById("r-type").value = getQueryParam("entity_type");
+    if (getQueryParam("entity_id")) document.getElementById("r-id").value = getQueryParam("entity_id");
+    document.getElementById("report-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("report-status");
+      try {
+        const res = await api.post("/reports", {
+          entity_type: document.getElementById("r-type").value,
+          entity_id: document.getElementById("r-id").value.trim(),
+          reason: document.getElementById("r-reason").value,
+          reporter_email: document.getElementById("r-email").value.trim(),
+          details: document.getElementById("r-details").value.trim()
+        });
+        status.innerHTML = `<div class="notice notice--success">${escapeHtml(res.message)}</div>`;
+        e.target.reset();
+      } catch (err) {
+        status.innerHTML = `<div class="notice notice--danger">${escapeHtml(err.message)}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

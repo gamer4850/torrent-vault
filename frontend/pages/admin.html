@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console — TORRENT VAULT</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css" />
+  <link rel="stylesheet" href="/assets/css/base.css" />
+  <link rel="stylesheet" href="/assets/css/layout.css" />
+  <link rel="stylesheet" href="/assets/css/components.css" />
+  <link rel="stylesheet" href="/assets/css/pages.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main-content" class="container">
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Admin navigation">
+        <p class="sidebar__title">Administration</p>
+        <ul class="sidebar__nav">
+          <li><button type="button" class="sidebar__btn is-active" data-admin-tab="overview">Overview</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="games">Games</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="categories">Categories</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="releases">Releases &amp; Approvals</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="reports">Reports Queue</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="users">Users</button></li>
+          <li><button type="button" class="sidebar__btn" data-admin-tab="audit">Audit Logs</button></li>
+        </ul>
+      </aside>
+      <section id="admin-content"></section>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+  <script type="module" src="/assets/js/admin.js"></script>
+</body>
+</html>

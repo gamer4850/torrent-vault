@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local dev database runtime file (seeded automatically on startup)
+backend/data/*.json
+!backend/data/.gitkeep
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.log
+
+# Build / temp
+dist/
+coverage/
+tmp/
+
+# Supabase CLI temp state
+supabase/.temp/

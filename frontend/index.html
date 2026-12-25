@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TORRENT VAULT — Discover. Explore. Build Your Library.</title>
+  <meta name="description" content="A PC gaming discovery and catalogue platform with manually curated, authorized release listings." />
+  <link rel="stylesheet" href="/assets/css/tokens.css" />
+  <link rel="stylesheet" href="/assets/css/base.css" />
+  <link rel="stylesheet" href="/assets/css/layout.css" />
+  <link rel="stylesheet" href="/assets/css/components.css" />
+  <link rel="stylesheet" href="/assets/css/pages.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main id="main-content">
+    <div class="container">
+      <section id="hero-carousel" class="hero" aria-label="Featured games"></section>
+    </div>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-header__title">Recently Added</h2>
+            <p class="section-header__subtitle">Latest catalogue entries added to the vault.</p>
+          </div>
+          <a href="/pages/library.html?sort=recent" class="btn btn--secondary btn--sm">View all</a>
+        </div>
+        <div id="recent-games" class="grid-games"></div>
+      </div>
+    </section>
+
+    <section class="section section--compact">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-header__title">Browse by Genre</h2>
+            <p class="section-header__subtitle">Jump straight into curated PC categories.</p>
+          </div>
+          <a href="/pages/categories.html" class="btn btn--secondary btn--sm">All categories</a>
+        </div>
+        <div id="genre-grid" class="grid-categories"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-header__title">Top Rated by Members</h2>
+            <p class="section-header__subtitle">Ranked purely from submitted community reviews — no fabricated statistics.</p>
+          </div>
+          <a href="/pages/library.html?sort=rating" class="btn btn--secondary btn--sm">View library</a>
+        </div>
+        <div id="rated-games" class="grid-games"></div>
+      </div>
+    </section>
+
+    <section class="section section--compact">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-header__title">Recently Updated Records</h2>
+            <p class="section-header__subtitle">Fresh metadata edits and reviewed catalogue entries.</p>
+          </div>
+        </div>
+        <div id="updated-games" class="grid-games"></div>
+      </div>
+    </section>
+
+    <section class="section section--compact">
+      <div class="container">
+        <div class="notice notice--info">
+          <span><strong>Sample Catalogue Notice:</strong> Initial entries are clearly marked open-license / fictional sample records for testing discovery, reviews, and release-approval workflows. No unauthorized commercial game files are hosted or linked.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script type="module" src="/assets/js/home.js"></script>
+</body>
+</html>
