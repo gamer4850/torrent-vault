@@ -1,5 +1,5 @@
 import { mountLayout } from "./components.js";
-import { api } from "./api.js";
+import { api, notifyCatalogChanged } from "./api.js";
 import { confirmDialog, escapeHtml, formatBytes, formatDate, statusBadge, toast } from "./utils.js";
 
 const user = await mountLayout();
@@ -32,7 +32,9 @@ if (!user || user.role !== "admin") {
           <div class="panel">
             <h3 class="mb-4">Recent Administrative Activity</h3>
             <div class="table-wrap"><table class="data-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Summary</th></tr></thead><tbody>
-              ${(res.recentActivity || []).map((a) => `<tr><td class="text-xs">${escapeHtml(formatDate(a.created_at))}</td><td>${escapeHtml(a.actor_email || "system")}</td><td><span class="badge">${escapeHtml(a.action)}</span></td><td>${escapeHtml(a.summary)}</td></tr>`).join("")}
+              ${(res.recentActivity || []).length
+                ? (res.recentActivity || []).map((a) => `<tr><td class="text-xs">${escapeHtml(formatDate(a.created_at))}</td><td>${escapeHtml(a.actor_email || "system")}</td><td><span class="badge">${escapeHtml(a.action)}</span></td><td>${escapeHtml(a.summary)}</td></tr>`).join("")
+                : `<tr><td colspan="4" class="text-muted">No administrative activity recorded yet.</td></tr>`}
             </tbody></table></div>
           </div>`;
       } else if (tab === "games") {
@@ -63,8 +65,27 @@ if (!user || user.role !== "admin") {
                   <option value="published" ${game?.status === "published" ? "selected" : ""}>Published</option>
                   <option value="archived" ${game?.status === "archived" ? "selected" : ""}>Archived</option>
                 </select></div>
-                <div class="form-group"><label class="form-label">Cover Artwork URL</label><input name="cover_image_url" class="input" value="${escapeHtml(game?.cover_image_url || "")}" placeholder="/assets/images/... or https://..." /></div>
-                <div class="form-group"><label class="form-label">Hero Banner URL</label><input name="hero_image_url" class="input" value="${escapeHtml(game?.hero_image_url || "")}" placeholder="/assets/images/... or https://..." /></div>
+
+                <div class="form-group">
+                  <label class="form-label">Cover Artwork URL or Upload</label>
+                  <input name="cover_image_url" class="input mb-2" value="${escapeHtml(game?.cover_image_url || "")}" placeholder="/assets/images/... or https://..." />
+                  <div style="display:flex;gap:10px;align-items:center;">
+                    <input type="file" id="cover-file-input" accept="image/jpeg,image/png,image/webp,image/svg+xml" class="input" style="padding:6px;" />
+                    <button type="button" id="btn-upload-cover" class="btn btn--secondary btn--sm">Upload Cover</button>
+                  </div>
+                  <img id="cover-preview" src="${escapeHtml(game?.cover_image_url || "")}" alt="" style="margin-top:8px;max-height:90px;border-radius:6px;${game?.cover_image_url ? "" : "display:none;"}" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Hero Banner URL or Upload</label>
+                  <input name="hero_image_url" class="input mb-2" value="${escapeHtml(game?.hero_image_url || "")}" placeholder="/assets/images/... or https://..." />
+                  <div style="display:flex;gap:10px;align-items:center;">
+                    <input type="file" id="hero-file-input" accept="image/jpeg,image/png,image/webp,image/svg+xml" class="input" style="padding:6px;" />
+                    <button type="button" id="btn-upload-hero" class="btn btn--secondary btn--sm">Upload Hero</button>
+                  </div>
+                  <img id="hero-preview" src="${escapeHtml(game?.hero_image_url || "")}" alt="" style="margin-top:8px;max-height:90px;border-radius:6px;${game?.hero_image_url ? "" : "display:none;"}" />
+                </div>
+
                 <div class="form-group"><label class="form-label">Official Website URL</label><input name="official_website_url" class="input" value="${escapeHtml(game?.official_website_url || "")}" placeholder="https://..." /></div>
                 <div class="form-group"><label class="form-label">Tags (comma-separated)</label><input name="tags" class="input" value="${escapeHtml((game?.tags || []).join(", "))}" placeholder="indie, sci-fi, co-op" /></div>
               </div>
@@ -85,7 +106,12 @@ if (!user || user.role !== "admin") {
               <div class="form-group"><label class="form-label">Full Description</label><textarea name="full_description" class="textarea" required minlength="10">${escapeHtml(game?.full_description || "")}</textarea></div>
               <div class="form-group">
                 <label class="form-label">Screenshots (one per line: <code>url|caption</code>)</label>
-                <textarea name="screenshots" class="textarea" placeholder="/assets/images/example-hero.svg|Key scene">${escapeHtml(screenshotsText)}</textarea>
+                <textarea name="screenshots" class="textarea mb-2" placeholder="/assets/images/example-hero.svg|Key scene">${escapeHtml(screenshotsText)}</textarea>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <input type="file" id="shot-file-input" accept="image/jpeg,image/png,image/webp,image/svg+xml" class="input" style="max-width:340px;padding:6px;" multiple />
+                  <input type="text" id="shot-caption-input" class="input" style="max-width:260px;" placeholder="Optional caption" />
+                  <button type="button" id="btn-upload-shot" class="btn btn--secondary btn--sm">Upload Screenshot(s)</button>
+                </div>
               </div>
               <div class="grid-2">
                 <div class="panel">
@@ -112,10 +138,61 @@ if (!user || user.role !== "admin") {
             </form>`;
 
           wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+          const form = document.getElementById("game-editor-form");
+
+          const wireUpload = (btnId, fileInputId, targetInputName, previewId, folder) => {
+            document.getElementById(btnId).addEventListener("click", async () => {
+              const btn = document.getElementById(btnId);
+              const file = document.getElementById(fileInputId).files?.[0];
+              if (!file) { toast("Choose an image file first.", "warning"); return; }
+              btn.disabled = true;
+              btn.textContent = "Uploading...";
+              try {
+                const uploaded = await api.uploadImage(file, folder);
+                form.querySelector(`[name="${targetInputName}"]`).value = uploaded.url;
+                const prev = document.getElementById(previewId);
+                prev.src = uploaded.url;
+                prev.style.display = "block";
+                toast(`Uploaded to ${uploaded.storage} storage.`, "success");
+              } catch (err) {
+                toast(err.message, "error");
+              } finally {
+                btn.disabled = false;
+                btn.textContent = btnId.includes("cover") ? "Upload Cover" : "Upload Hero";
+              }
+            });
+          };
+          wireUpload("btn-upload-cover", "cover-file-input", "cover_image_url", "cover-preview", "covers");
+          wireUpload("btn-upload-hero", "hero-file-input", "hero_image_url", "hero-preview", "heroes");
+
+          document.getElementById("btn-upload-shot").addEventListener("click", async () => {
+            const btn = document.getElementById("btn-upload-shot");
+            const files = [...(document.getElementById("shot-file-input").files || [])];
+            if (!files.length) { toast("Choose one or more screenshot images first.", "warning"); return; }
+            const caption = document.getElementById("shot-caption-input").value.trim();
+            btn.disabled = true;
+            btn.textContent = "Uploading...";
+            try {
+              const textarea = form.querySelector('[name="screenshots"]');
+              for (const f of files) {
+                const uploaded = await api.uploadImage(f, "screenshots");
+                const line = `${uploaded.url}|${caption || f.name.replace(/\.[^.]+$/, "")}`;
+                textarea.value = textarea.value.trim() ? `${textarea.value.trim()}\n${line}` : line;
+              }
+              document.getElementById("shot-file-input").value = "";
+              document.getElementById("shot-caption-input").value = "";
+              toast(`Uploaded ${files.length} screenshot(s).`, "success");
+            } catch (err) {
+              toast(err.message, "error");
+            } finally {
+              btn.disabled = false;
+              btn.textContent = "Upload Screenshot(s)";
+            }
+          });
+
           document.getElementById("cancel-game-form").addEventListener("click", () => wrap.classList.add("hidden"));
-          document.getElementById("game-editor-form").addEventListener("submit", async (e) => {
+          form.addEventListener("submit", async (e) => {
             e.preventDefault();
-            const form = e.target;
             const fd = new FormData(form);
             const platforms = fd.getAll("platforms");
             if (!platforms.length) { toast("Select at least one platform.", "warning"); return; }
@@ -150,6 +227,7 @@ if (!user || user.role !== "admin") {
             try {
               if (game) { await api.patch(`/admin/games/${game.id}`, payload); toast("Game updated.", "success"); }
               else { await api.post("/admin/games", payload); toast("Game created.", "success"); }
+              notifyCatalogChanged("game_saved");
               renderTab("games");
             } catch (err) { toast(err.message, "error"); }
           });
@@ -189,53 +267,174 @@ if (!user || user.role !== "admin") {
               release_date: g.release_date, platforms: g.platforms, tags: g.tags, category_slugs: g.category_slugs,
               official_website_url: g.official_website_url, status: nextStatus, is_featured: g.is_featured
             });
+            notifyCatalogChanged("game_status");
             toast(`Game moved to ${nextStatus}.`, "success");
             renderTab("games");
           } catch (err) { toast(err.message, "error"); }
         }));
         root.querySelectorAll("[data-del-game]").forEach((btn) => btn.addEventListener("click", async () => {
-          const ok = await confirmDialog({ title: "Delete Game", message: `Delete "${btn.dataset.title}" and its linked distribution references?`, confirmText: "Delete", danger: true });
+          const ok = await confirmDialog({ title: "Delete Game", message: `Delete "${btn.dataset.title}" and its linked distribution references & stored artwork?`, confirmText: "Delete", danger: true });
           if (!ok) return;
-          await api.del(`/admin/games/${btn.dataset.delGame}`);
-          toast("Game deleted.", "info");
-          renderTab("games");
+          try {
+            await api.del(`/admin/games/${btn.dataset.delGame}`);
+            notifyCatalogChanged("game_deleted");
+            toast("Game deleted.", "info");
+            renderTab("games");
+          } catch (err) { toast(err.message, "error"); }
         }));
       } else if (tab === "categories") {
         const res = await api.get("/admin/categories");
         const cats = res.data || [];
-        root.innerHTML = `
-          <div class="toolbar"><h2 class="mb-0">Categories (${cats.length})</h2><button type="button" id="btn-new-cat" class="btn btn--primary btn--sm">+ Add Category</button></div>
-          <div id="cat-form-wrap" class="hidden mb-6"></div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Slug</th><th>Games</th><th>Active</th><th>Action</th></tr></thead><tbody>
-            ${cats.map((c) => `<tr><td><strong>${escapeHtml(c.name)}</strong></td><td class="text-mono text-xs">${escapeHtml(c.slug)}</td><td>${c.game_count}</td><td>${c.is_active ? "Yes" : "No"}</td><td><button class="btn btn--secondary btn--sm" data-toggle-cat="${escapeHtml(c.id)}">${c.is_active ? "Deactivate" : "Activate"}</button></td></tr>`).join("")}
-          </tbody></table></div>`;
-        document.getElementById("btn-new-cat").addEventListener("click", () => {
+
+        const renderCategoryForm = (cat = null) => {
           const wrap = document.getElementById("cat-form-wrap");
           wrap.classList.remove("hidden");
-          wrap.innerHTML = `<form id="cat-form" class="panel panel--elevated"><h3 class="mb-3">Add Category</h3><div class="grid-2"><div class="form-group"><label class="form-label">Name</label><input name="name" class="input" required /></div><div class="form-group"><label class="form-label">Description</label><input name="description" class="input" /></div></div><button type="submit" class="btn btn--primary">Create Category</button></form>`;
+          wrap.innerHTML = `
+            <form id="cat-form" class="panel panel--elevated">
+              <h3 class="mb-3">${cat ? `Edit Category: ${escapeHtml(cat.name)}` : "Add Category"}</h3>
+              <div class="grid-2">
+                <div class="form-group"><label class="form-label">Name</label><input name="name" class="input" required value="${escapeHtml(cat?.name || "")}" /></div>
+                <div class="form-group"><label class="form-label">Slug (optional)</label><input name="slug" class="input" value="${escapeHtml(cat?.slug || "")}" placeholder="auto-generated" /></div>
+                <div class="form-group"><label class="form-label">Description</label><input name="description" class="input" value="${escapeHtml(cat?.description || "")}" /></div>
+                <div class="form-group"><label class="form-label">Sort Order</label><input name="sort_order" type="number" class="input" value="${cat?.sort_order ?? cats.length + 1}" /></div>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-row"><input type="checkbox" name="is_active" ${cat ? (cat.is_active ? "checked" : "") : "checked"} /> Active in Public Catalogue</label>
+              </div>
+              <div style="display:flex;gap:10px;">
+                <button type="submit" class="btn btn--primary">${cat ? "Save Category" : "Create Category"}</button>
+                <button type="button" id="cancel-cat-form" class="btn btn--secondary">Cancel</button>
+              </div>
+            </form>`;
+          document.getElementById("cancel-cat-form").addEventListener("click", () => wrap.classList.add("hidden"));
           document.getElementById("cat-form").addEventListener("submit", async (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
-            try { await api.post("/admin/categories", { name: fd.get("name"), description: fd.get("description") }); toast("Category created.", "success"); renderTab("categories"); }
-            catch (err) { toast(err.message, "error"); }
+            const payload = {
+              name: String(fd.get("name") || "").trim(),
+              slug: String(fd.get("slug") || "").trim() || undefined,
+              description: String(fd.get("description") || "").trim(),
+              sort_order: Number(fd.get("sort_order") || 0),
+              is_active: e.target.querySelector('[name="is_active"]').checked
+            };
+            try {
+              if (cat) { await api.patch(`/admin/categories/${cat.id}`, payload); toast("Category updated.", "success"); }
+              else { await api.post("/admin/categories", payload); toast("Category created.", "success"); }
+              notifyCatalogChanged("category_saved");
+              renderTab("categories");
+            } catch (err) { toast(err.message, "error"); }
           });
-        });
+        };
+
+        root.innerHTML = `
+          <div class="toolbar"><h2 class="mb-0">Categories (${cats.length})</h2><button type="button" id="btn-new-cat" class="btn btn--primary btn--sm">+ Add Category</button></div>
+          <div id="cat-form-wrap" class="hidden mb-6"></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Slug</th><th>Games</th><th>Active</th><th>Actions</th></tr></thead><tbody>
+            ${cats.map((c) => `
+              <tr>
+                <td><strong>${escapeHtml(c.name)}</strong></td>
+                <td class="text-mono text-xs">${escapeHtml(c.slug)}</td>
+                <td>${c.game_count}</td>
+                <td>${c.is_active ? "Yes" : "No"}</td>
+                <td style="white-space:nowrap;">
+                  <button class="btn btn--secondary btn--sm" data-edit-cat="${escapeHtml(c.id)}">Edit</button>
+                  <button class="btn btn--ghost btn--sm" data-toggle-cat="${escapeHtml(c.id)}">${c.is_active ? "Deactivate" : "Activate"}</button>
+                  <button class="btn btn--danger btn--sm" data-del-cat="${escapeHtml(c.id)}" data-name="${escapeHtml(c.name)}">Delete</button>
+                </td>
+              </tr>`).join("")}
+          </tbody></table></div>`;
+
+        document.getElementById("btn-new-cat").addEventListener("click", () => renderCategoryForm(null));
+        root.querySelectorAll("[data-edit-cat]").forEach((btn) => btn.addEventListener("click", () => {
+          const cat = cats.find((x) => x.id === btn.dataset.editCat);
+          if (cat) renderCategoryForm(cat);
+        }));
         root.querySelectorAll("[data-toggle-cat]").forEach((btn) => btn.addEventListener("click", async () => {
           const c = cats.find((x) => x.id === btn.dataset.toggleCat);
           if (!c) return;
-          await api.patch(`/admin/categories/${c.id}`, { name: c.name, slug: c.slug, description: c.description, is_active: !c.is_active, sort_order: c.sort_order });
-          toast(`Category ${!c.is_active ? "activated" : "deactivated"}.`, "info");
-          renderTab("categories");
+          try {
+            await api.patch(`/admin/categories/${c.id}`, { name: c.name, slug: c.slug, description: c.description, is_active: !c.is_active, sort_order: c.sort_order });
+            notifyCatalogChanged("category_toggle");
+            toast(`Category ${!c.is_active ? "activated" : "deactivated"}.`, "info");
+            renderTab("categories");
+          } catch (err) { toast(err.message, "error"); }
+        }));
+        root.querySelectorAll("[data-del-cat]").forEach((btn) => btn.addEventListener("click", async () => {
+          const ok = await confirmDialog({ title: "Delete Category", message: `Delete category "${btn.dataset.name}"?`, confirmText: "Delete", danger: true });
+          if (!ok) return;
+          try {
+            await api.del(`/admin/categories/${btn.dataset.delCat}`);
+            notifyCatalogChanged("category_deleted");
+            toast("Category deleted.", "info");
+            renderTab("categories");
+          } catch (err) { toast(err.message, "error"); }
         }));
       } else if (tab === "releases") {
         const [relRes, gamesRes] = await Promise.all([api.get("/admin/releases"), api.get("/admin/games")]);
         const releases = relRes.data || [];
         const games = gamesRes.data || [];
 
+        const renderReleaseForm = (rel = null) => {
+          const wrap = document.getElementById("release-form-wrap");
+          wrap.classList.remove("hidden");
+          wrap.innerHTML = `
+            <form id="release-editor-form" class="panel panel--elevated">
+              <h3 class="mb-4">${rel ? `Edit Distribution Reference: ${escapeHtml(rel.display_name)}` : "Add Authorized Distribution Reference (Pending Review)"}</h3>
+              <div class="grid-2">
+                <div class="form-group"><label class="form-label">Game</label><select name="game_id" class="select">${games.map((g) => `<option value="${escapeHtml(g.id)}" ${rel?.game_id === g.id ? "selected" : ""}>${escapeHtml(g.title)}</option>`).join("")}</select></div>
+                <div class="form-group"><label class="form-label">Distribution Type</label><select name="distribution_type" class="select">
+                  <option value="magnet" ${rel?.distribution_type === "magnet" ? "selected" : ""}>Magnet URI</option>
+                  <option value="authorized_url" ${rel?.distribution_type === "authorized_url" ? "selected" : ""}>Authorized External URL</option>
+                  <option value="open_release" ${rel?.distribution_type === "open_release" ? "selected" : ""}>Open-License Release</option>
+                  <option value="mirror" ${rel?.distribution_type === "mirror" ? "selected" : ""}>Authorized Mirror</option>
+                </select></div>
+                <div class="form-group"><label class="form-label">Display Name</label><input name="display_name" class="input" required value="${escapeHtml(rel?.display_name || "")}" /></div>
+                <div class="form-group"><label class="form-label">Version</label><input name="version" class="input" value="${escapeHtml(rel?.version || "1.0.0")}" required /></div>
+                <div class="form-group"><label class="form-label">Platform</label><select name="platform" class="select">
+                  ${["Windows", "Linux", "macOS", "Multi-Platform"].map((p) => `<option ${rel?.platform === p ? "selected" : ""}>${p}</option>`).join("")}
+                </select></div>
+                <div class="form-group"><label class="form-label">File Size (bytes)</label><input name="file_size_bytes" type="number" class="input" value="${rel?.file_size_bytes ?? 500000000}" required /></div>
+                <div class="form-group"><label class="form-label">Language</label><input name="language" class="input" value="${escapeHtml(rel?.language || "English")}" required /></div>
+                <div class="form-group"><label class="form-label">Original Source Page URL</label><input name="source_page_url" type="url" class="input" placeholder="https://example.org/release" required value="${escapeHtml(rel?.source_page_url || "")}" /></div>
+              </div>
+              <div class="form-group"><label class="form-label">Magnet URI (optional if External URL provided)</label><input name="magnet_uri" class="input" placeholder="magnet:?xt=urn:btih:..." value="${escapeHtml(rel?.magnet_uri || "")}" /></div>
+              <div class="form-group"><label class="form-label">External Authorized Distribution URL (optional)</label><input name="external_distribution_url" type="url" class="input" placeholder="https://..." value="${escapeHtml(rel?.external_distribution_url || "")}" /></div>
+              <div class="form-group"><label class="form-label">Rights / Authorization Notes</label><textarea name="rights_notes" class="textarea" required minlength="10" placeholder="Document open license or written permission...">${escapeHtml(rel?.rights_notes || "")}</textarea></div>
+              <div class="form-group"><label class="form-label">Additional Notes (optional)</label><input name="additional_notes" class="input" placeholder="Checksum, mirror note, etc." value="${escapeHtml(rel?.additional_notes || "")}" /></div>
+              <div style="display:flex;gap:10px;"><button type="submit" class="btn btn--primary">${rel ? "Save Reference" : "Submit for Review"}</button><button type="button" id="cancel-rel-form" class="btn btn--secondary">Cancel</button></div>
+            </form>`;
+          document.getElementById("cancel-rel-form").addEventListener("click", () => wrap.classList.add("hidden"));
+          document.getElementById("release-editor-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const payload = {
+              game_id: fd.get("game_id"),
+              distribution_type: fd.get("distribution_type"),
+              display_name: fd.get("display_name"),
+              version: fd.get("version"),
+              platform: fd.get("platform"),
+              language: fd.get("language"),
+              file_size_bytes: Number(fd.get("file_size_bytes")),
+              magnet_uri: String(fd.get("magnet_uri") || "").trim() || null,
+              external_distribution_url: String(fd.get("external_distribution_url") || "").trim() || null,
+              source_page_url: fd.get("source_page_url"),
+              rights_notes: fd.get("rights_notes"),
+              additional_notes: String(fd.get("additional_notes") || "").trim(),
+              status: rel ? rel.status : "pending_review"
+            };
+            try {
+              if (rel) { await api.patch(`/admin/releases/${rel.id}`, payload); toast("Distribution reference updated.", "success"); }
+              else { await api.post("/admin/releases", payload); toast("Distribution reference queued as pending review.", "success"); }
+              notifyCatalogChanged("release_saved");
+              renderTab("releases");
+            } catch (err) { toast(err.message, "error"); }
+          });
+        };
+
         root.innerHTML = `
           <div class="toolbar"><h2 class="mb-0">Distribution References &amp; Approvals</h2><button type="button" id="btn-new-release" class="btn btn--primary btn--sm">+ Add Distribution Reference</button></div>
           <div id="release-form-wrap" class="hidden mb-6"></div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Game</th><th>Size</th><th>Status</th><th>Review Actions</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Game</th><th>Size</th><th>Status</th><th>Actions</th></tr></thead><tbody>
             ${releases.map((r) => `
               <tr>
                 <td><strong>${escapeHtml(r.display_name)}</strong><div class="text-xs text-muted">${escapeHtml(r.rights_notes)}</div></td>
@@ -244,57 +443,34 @@ if (!user || user.role !== "admin") {
                 <td>${escapeHtml(formatBytes(r.file_size_bytes))}</td>
                 <td>${statusBadge(r.status)}</td>
                 <td style="white-space:nowrap;">
-                  ${r.status !== "approved" ? `<button class="btn btn--success btn--sm" data-review-id="${escapeHtml(r.id)}" data-decision="approve">Approve</button>` : `<button class="btn btn--secondary btn--sm" data-review-id="${escapeHtml(r.id)}" data-decision="unpublish">Unpublish</button>`}
+                  <button class="btn btn--secondary btn--sm" data-edit-rel="${escapeHtml(r.id)}">Edit</button>
+                  ${r.status !== "approved" ? `<button class="btn btn--success btn--sm" data-review-id="${escapeHtml(r.id)}" data-decision="approve">Approve</button>` : `<button class="btn btn--ghost btn--sm" data-review-id="${escapeHtml(r.id)}" data-decision="unpublish">Unpublish</button>`}
                   ${r.status !== "rejected" ? `<button class="btn btn--danger btn--sm" data-review-id="${escapeHtml(r.id)}" data-decision="reject">Reject</button>` : ""}
+                  <button class="btn btn--danger btn--sm" data-del-rel="${escapeHtml(r.id)}" data-name="${escapeHtml(r.display_name)}">Delete</button>
                 </td>
               </tr>`).join("")}
           </tbody></table></div>`;
 
-        document.getElementById("btn-new-release").addEventListener("click", () => {
-          const wrap = document.getElementById("release-form-wrap");
-          wrap.classList.remove("hidden");
-          wrap.innerHTML = `
-            <form id="create-release-form" class="panel panel--elevated">
-              <h3 class="mb-4">Add Authorized Distribution Reference (Pending Review)</h3>
-              <div class="grid-2">
-                <div class="form-group"><label class="form-label">Game</label><select name="game_id" class="select">${games.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)}</option>`).join("")}</select></div>
-                <div class="form-group"><label class="form-label">Distribution Type</label><select name="distribution_type" class="select"><option value="magnet">Magnet URI</option><option value="authorized_url">Authorized External URL</option><option value="open_release">Open-License Release</option><option value="mirror">Authorized Mirror</option></select></div>
-                <div class="form-group"><label class="form-label">Display Name</label><input name="display_name" class="input" required /></div>
-                <div class="form-group"><label class="form-label">Version</label><input name="version" class="input" value="1.0.0" required /></div>
-                <div class="form-group"><label class="form-label">Platform</label><select name="platform" class="select"><option>Windows</option><option>Linux</option><option>macOS</option><option>Multi-Platform</option></select></div>
-                <div class="form-group"><label class="form-label">File Size (bytes)</label><input name="file_size_bytes" type="number" class="input" value="500000000" required /></div>
-                <div class="form-group"><label class="form-label">Language</label><input name="language" class="input" value="English" required /></div>
-                <div class="form-group"><label class="form-label">Original Source Page URL</label><input name="source_page_url" type="url" class="input" placeholder="https://example.org/release" required /></div>
-              </div>
-              <div class="form-group"><label class="form-label">Magnet URI (optional if External URL provided)</label><input name="magnet_uri" class="input" placeholder="magnet:?xt=urn:btih:..." /></div>
-              <div class="form-group"><label class="form-label">External Authorized Distribution URL (optional)</label><input name="external_distribution_url" type="url" class="input" placeholder="https://..." /></div>
-              <div class="form-group"><label class="form-label">Rights / Authorization Notes</label><textarea name="rights_notes" class="textarea" required minlength="10" placeholder="Document open license or written permission..."></textarea></div>
-              <div class="form-group"><label class="form-label">Additional Notes (optional)</label><input name="additional_notes" class="input" placeholder="Checksum, mirror note, etc." /></div>
-              <div style="display:flex;gap:10px;"><button type="submit" class="btn btn--primary">Submit for Review</button><button type="button" id="cancel-rel-form" class="btn btn--secondary">Cancel</button></div>
-            </form>`;
-          document.getElementById("cancel-rel-form").addEventListener("click", () => wrap.classList.add("hidden"));
-          document.getElementById("create-release-form").addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const fd = new FormData(e.target);
-            try {
-              await api.post("/admin/releases", {
-                game_id: fd.get("game_id"), distribution_type: fd.get("distribution_type"), display_name: fd.get("display_name"),
-                version: fd.get("version"), platform: fd.get("platform"), language: fd.get("language"),
-                file_size_bytes: Number(fd.get("file_size_bytes")), magnet_uri: String(fd.get("magnet_uri") || "").trim() || null,
-                external_distribution_url: String(fd.get("external_distribution_url") || "").trim() || null,
-                source_page_url: fd.get("source_page_url"), rights_notes: fd.get("rights_notes"),
-                additional_notes: String(fd.get("additional_notes") || "").trim(), status: "pending_review"
-              });
-              toast("Distribution reference queued as pending review.", "success");
-              renderTab("releases");
-            } catch (err) { toast(err.message, "error"); }
-          });
-        });
-
+        document.getElementById("btn-new-release").addEventListener("click", () => renderReleaseForm(null));
+        root.querySelectorAll("[data-edit-rel]").forEach((btn) => btn.addEventListener("click", () => {
+          const rel = releases.find((x) => x.id === btn.dataset.editRel);
+          if (rel) renderReleaseForm(rel);
+        }));
         root.querySelectorAll("[data-review-id]").forEach((btn) => btn.addEventListener("click", async () => {
           try {
             await api.post(`/admin/releases/${btn.dataset.reviewId}/review`, { decision: btn.dataset.decision });
+            notifyCatalogChanged("release_review");
             toast(`Listing updated (${btn.dataset.decision}).`, "success");
+            renderTab("releases");
+          } catch (err) { toast(err.message, "error"); }
+        }));
+        root.querySelectorAll("[data-del-rel]").forEach((btn) => btn.addEventListener("click", async () => {
+          const ok = await confirmDialog({ title: "Delete Distribution Reference", message: `Delete "${btn.dataset.name}"?`, confirmText: "Delete", danger: true });
+          if (!ok) return;
+          try {
+            await api.del(`/admin/releases/${btn.dataset.delRel}`);
+            notifyCatalogChanged("release_deleted");
+            toast("Distribution reference deleted.", "info");
             renderTab("releases");
           } catch (err) { toast(err.message, "error"); }
         }));
@@ -304,9 +480,11 @@ if (!user || user.role !== "admin") {
           ${res.data.map((r) => `<tr><td><span class="badge">${escapeHtml(r.entity_type)}</span></td><td>${escapeHtml(r.reason.replace(/_/g, " "))}</td><td>${escapeHtml(r.details)}</td><td>${statusBadge(r.status)}</td><td style="white-space:nowrap;">${r.status !== "resolved" ? `<button class="btn btn--success btn--sm" data-resolve-report="${escapeHtml(r.id)}" data-status="resolved">Resolve</button> <button class="btn btn--ghost btn--sm" data-resolve-report="${escapeHtml(r.id)}" data-status="dismissed">Dismiss</button>` : `<span class="text-xs text-muted">Done</span>`}</td></tr>`).join("")}
         </tbody></table></div>`;
         root.querySelectorAll("[data-resolve-report]").forEach((btn) => btn.addEventListener("click", async () => {
-          await api.patch(`/admin/reports/${btn.dataset.resolveReport}`, { status: btn.dataset.status });
-          toast(`Report marked ${btn.dataset.status}.`, "success");
-          renderTab("reports");
+          try {
+            await api.patch(`/admin/reports/${btn.dataset.resolveReport}`, { status: btn.dataset.status });
+            toast(`Report marked ${btn.dataset.status}.`, "success");
+            renderTab("reports");
+          } catch (err) { toast(err.message, "error"); }
         }));
       } else if (tab === "users") {
         const res = await api.get("/admin/users");
@@ -314,9 +492,11 @@ if (!user || user.role !== "admin") {
           ${res.data.map((u) => `<tr><td>${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email)}</td><td><span class="badge badge--primary">${escapeHtml(u.role)}</span></td><td>${statusBadge(u.accountStatus)}</td><td>${u.id !== user.id ? `<button class="btn btn--secondary btn--sm" data-toggle-user="${escapeHtml(u.id)}" data-next-status="${u.accountStatus === "active" ? "suspended" : "active"}">${u.accountStatus === "active" ? "Suspend" : "Restore"}</button>` : `<span class="text-xs text-muted">You</span>`}</td></tr>`).join("")}
         </tbody></table></div>`;
         root.querySelectorAll("[data-toggle-user]").forEach((btn) => btn.addEventListener("click", async () => {
-          await api.patch(`/admin/users/${btn.dataset.toggleUser}`, { account_status: btn.dataset.nextStatus });
-          toast("Account status updated.", "success");
-          renderTab("users");
+          try {
+            await api.patch(`/admin/users/${btn.dataset.toggleUser}`, { account_status: btn.dataset.nextStatus });
+            toast("Account status updated.", "success");
+            renderTab("users");
+          } catch (err) { toast(err.message, "error"); }
         }));
       } else if (tab === "audit") {
         const res = await api.get("/admin/audit-logs");

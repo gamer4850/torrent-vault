@@ -32,7 +32,12 @@ export function createApp() {
     credentials: true
   }));
 
-  app.use(express.json({ limit: "256kb" }));
+  // Allow up to 8mb JSON solely for authenticated admin image uploads; keep 256kb default elsewhere
+  const defaultJson = express.json({ limit: "256kb" });
+  app.use((req, res, next) => {
+    if (req.path === "/api/admin/uploads" && req.method === "POST") return next();
+    return defaultJson(req, res, next);
+  });
 
   // Request logging (safe metadata only)
   app.use((req, res, next) => {

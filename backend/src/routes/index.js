@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { env } from "../config/env.js";
 import { authenticateOptional, requireAuth, requireAdmin } from "../middleware/auth.js";
@@ -25,6 +25,14 @@ const searchLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: "RATE_LIMITED", message: "Too many catalogue requests. Please slow down." } }
+});
+
+// Prevent stale catalogue/admin caching
+router.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
 });
 
 // Health
@@ -81,6 +89,8 @@ router.delete("/reviews/:id", requireAuth, userCtrl.deleteReview);
 // Admin routes (strictly protected)
 router.get("/admin/dashboard", requireAdmin, adminCtrl.getDashboard);
 
+router.post("/admin/uploads", requireAdmin, express.json({ limit: "8mb" }), adminCtrl.adminUploadArtwork);
+
 router.get("/admin/games", requireAdmin, adminCtrl.adminListGames);
 router.post("/admin/games", requireAdmin, validateBody(schemas.gameSchema), adminCtrl.adminCreateGame);
 router.patch("/admin/games/:id", requireAdmin, validateBody(schemas.gameSchema), adminCtrl.adminUpdateGame);
@@ -89,6 +99,7 @@ router.delete("/admin/games/:id", requireAdmin, adminCtrl.adminDeleteGame);
 router.get("/admin/categories", requireAdmin, adminCtrl.adminListCategories);
 router.post("/admin/categories", requireAdmin, validateBody(schemas.categorySchema), adminCtrl.adminCreateCategory);
 router.patch("/admin/categories/:id", requireAdmin, validateBody(schemas.categorySchema), adminCtrl.adminUpdateCategory);
+router.delete("/admin/categories/:id", requireAdmin, adminCtrl.adminDeleteCategory);
 
 router.get("/admin/releases", requireAdmin, adminCtrl.adminListReleases);
 router.post("/admin/releases", requireAdmin, validateBody(schemas.releaseSchema), adminCtrl.adminCreateRelease);
