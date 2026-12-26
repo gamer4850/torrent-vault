@@ -3,6 +3,10 @@
 ## Current verified state (26 December 2026)
 
 - Backend automated integration tests: **6 passed, 0 failed**.
+- Local HTTP smoke tests: `/` homepage, `/pages/admin.html`, and `/api/health` all returned HTTP 200.
+- JavaScript syntax audit: **all frontend/backend JavaScript files checked, 0 syntax errors**.
+- Backend dependency audit: **0 known vulnerabilities** after upgrading Zod to 4.6.7; all 6 integration tests still pass.
+- `.env` is confirmed ignored by Git and is not tracked.
 - GitHub repository is reachable: `gamer4850/torrent-vault`, branch `main`.
 - Supabase production project is reachable: `tgndlueykaysuarachfs`.
 - Production database currently reports 3 published games and 15 active categories.
