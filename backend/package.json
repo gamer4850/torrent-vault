@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/api.test.js",
+    "test": "node --import ./tests/test-env.js --test tests/api.test.js",
     "reset-local-db": "node -e \"import('node:fs').then(fs => { try { fs.unlinkSync('data/local-db.json'); console.log('Local DB reset.'); } catch { console.log('No local DB file to remove.'); } })\""
   },
   "dependencies": {
