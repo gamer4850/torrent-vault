@@ -28,3 +28,6 @@ tmp/
 
 # Supabase CLI temp state
 supabase/.temp/
+
+# Generated Vercel static output
+/public/

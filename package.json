@@ -1,0 +1,16 @@
+{
+  "name": "torrent-vault",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "build": "node scripts/copy-frontend.mjs",
+    "start": "npm --workspace backend start",
+    "test": "npm --workspace backend test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
