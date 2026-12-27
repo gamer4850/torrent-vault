@@ -20,7 +20,13 @@ export function createApp() {
     crossOriginEmbedderPolicy: false
   }));
 
-  const allowedOrigins = env.frontendOrigin.split(",").map((s) => s.trim()).filter(Boolean);
+  const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+  const allowedOrigins = [...new Set([
+    ...env.frontendOrigin.split(",").map((s) => s.trim()).filter(Boolean),
+    ...vercelOrigins
+  ])];
   app.use(cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true); // same-origin / curl / tests
