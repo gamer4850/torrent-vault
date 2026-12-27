@@ -1,8 +1,11 @@
 {
   "version": 2,
   "functions": {
-    "index.js": {
+    "api/index.js": {
       "includeFiles": "frontend/**"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
 }
